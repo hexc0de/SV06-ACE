@@ -1,3 +1,9 @@
+> **Community fork.** This branch adds changes that are not part of Sovol's repo:
+> - [`klipper_mainline_patches/`](klipper_mainline_patches/README.md) — running the SV06 ACE on mainline Klipper with stock MCU firmware, load cell probing tuning, faster Z homing, and the live config.
+> - [`dragonburner_mod/`](dragonburner_mod/README.md) — work-in-progress Dragon Burner toolhead conversion (CAD parts, not yet printed or tested).
+>
+> Use at your own risk. Sovol does not support any of this.
+
 # Introduction
 
 Sovol SV06 Ace is a budget printer with compact functions. It adopts the advanced Klipper firmware and improves the classic i3 structure to achieve a Maximum speed of 600mm/s and up to 20000 mm/s² Acceleration! 

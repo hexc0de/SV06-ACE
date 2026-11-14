@@ -1,0 +1,10 @@
+# local, not for the repo
+/backups/
+/mobileraker-rs/
+/STEP/
+/config/
+*.FCBak
+*.sc.bak
+__pycache__/
+*.pyc
+.DS_Store
