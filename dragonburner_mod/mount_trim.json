@@ -1,0 +1,4 @@
+{"commands":[
+ {"command":"file.insert_step","params":{"path":"chirpy_Sherpa_Mini_Mount_src.step"}},
+ {"command":"solid.box","params":{"length":80,"width":10,"height":30,"corner":[110,-119.5,100],"operation":"cut","targets":["Open CASCADE STEP translator 7.8 15"],"name":"TrimRearTab"}}
+]}

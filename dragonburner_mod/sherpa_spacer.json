@@ -1,0 +1,141 @@
+{
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "H",
+    "expression": "5 mm"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 27.0,
+    "width": 20.55,
+    "height": "H",
+    "corner": [
+     -13.47,
+     -9.64,
+     0
+    ],
+    "name": "Center",
+    "body_name": "Sherpa_Spacer_5mm"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 8.28,
+    "width": 6,
+    "height": "H",
+    "corner": [
+     -21.75,
+     -3.05,
+     0
+    ],
+    "operation": "join",
+    "name": "BarL"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 8.22,
+    "width": 6,
+    "height": "H",
+    "corner": [
+     13.53,
+     -3.05,
+     0
+    ],
+    "operation": "join",
+    "name": "BarR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8.2,
+    "height": "H",
+    "base": [
+     -21.75,
+     -0.05,
+     0
+    ],
+    "operation": "join",
+    "name": "BossL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 8.2,
+    "height": "H",
+    "base": [
+     21.75,
+     -0.05,
+     0
+    ],
+    "operation": "join",
+    "name": "BossR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": "H + 2",
+    "base": [
+     -21.75,
+     -0.05,
+     -1
+    ],
+    "operation": "cut",
+    "name": "BoltL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": "H + 2",
+    "base": [
+     21.75,
+     -0.05,
+     -1
+    ],
+    "operation": "cut",
+    "name": "BoltR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 5.32,
+    "height": "H + 2",
+    "base": [
+     0,
+     0,
+     -1
+    ],
+    "operation": "cut",
+    "name": "FilamentHole"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 6.7,
+    "width": 4.5,
+    "height": "H + 2",
+    "corner": [
+     -3.35,
+     7.04,
+     -1
+    ],
+    "operation": "cut",
+    "name": "WireNotch"
+   }
+  }
+ ]
+}

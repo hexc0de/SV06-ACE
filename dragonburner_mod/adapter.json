@@ -1,0 +1,255 @@
+{
+ "commands": [
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "T",
+    "expression": "6.5 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "lip_depth",
+    "expression": "3.5 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "insert_d",
+    "expression": "4.7 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "insert_depth",
+    "expression": "5.5 mm"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "lip_clearance",
+    "expression": "0.2 mm",
+    "comment": "gap between lip and stock plate edge (geometry baked into sketch points)"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "PlateOutline"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -23.2,
+      -24.25
+     ],
+     [
+      23.2,
+      -24.25
+     ],
+     [
+      23.2,
+      -19.289
+     ],
+     [
+      37.7,
+      16.211
+     ],
+     [
+      37.7,
+      28.25
+     ],
+     [
+      -37.7,
+      28.25
+     ],
+     [
+      -37.7,
+      16.211
+     ],
+     [
+      -23.2,
+      -19.289
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "T",
+    "name": "Plate",
+    "body_name": "SV06_DB_Adapter"
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": "XY",
+    "name": "LipOutline",
+    "offset": "-lip_depth"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      -23.2,
+      -24.25
+     ],
+     [
+      -23.2,
+      -19.289
+     ],
+     [
+      -37.7,
+      16.211
+     ],
+     [
+      -37.7,
+      28.25
+     ],
+     [
+      -39.7,
+      28.25
+     ],
+     [
+      -39.7,
+      15.818
+     ],
+     [
+      -25.2,
+      -19.682
+     ],
+     [
+      -25.2,
+      -24.25
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      25.2,
+      -24.25
+     ],
+     [
+      25.2,
+      -19.682
+     ],
+     [
+      39.7,
+      15.818
+     ],
+     [
+      39.7,
+      28.25
+     ],
+     [
+      37.7,
+      28.25
+     ],
+     [
+      37.7,
+      16.211
+     ],
+     [
+      23.2,
+      -19.289
+     ],
+     [
+      23.2,
+      -24.25
+     ]
+    ],
+    "closed": true
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "T + lip_depth",
+    "operation": "join",
+    "name": "Lips"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": "insert_d",
+    "height": "insert_depth",
+    "base": [
+     -14.0,
+     22.27,
+     0
+    ],
+    "operation": "cut",
+    "name": "PlateInsertL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": "insert_d",
+    "height": "insert_depth",
+    "base": [
+     6.0,
+     22.27,
+     0
+    ],
+    "operation": "cut",
+    "name": "PlateInsertR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": "insert_d",
+    "height": "T + 2",
+    "base": [
+     -12.49,
+     10.65,
+     -1
+    ],
+    "operation": "cut",
+    "name": "CowlInsertL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": "insert_d",
+    "height": "T + 2",
+    "base": [
+     12.51,
+     10.65,
+     -1
+    ],
+    "operation": "cut",
+    "name": "CowlInsertR"
+   }
+  }
+ ]
+}

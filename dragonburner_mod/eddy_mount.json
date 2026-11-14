@@ -1,0 +1,259 @@
+{
+ "commands": [
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 35.0,
+    "width": 5.0,
+    "height": 16.5,
+    "corner": [
+     -17.49,
+     -28.74,
+     51.7
+    ],
+    "name": "TopBar",
+    "body_name": "Eddy_Front_Mount"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 35.0,
+    "width": 28.2,
+    "height": 5.0,
+    "corner": [
+     -17.49,
+     -56.94,
+     51.7
+    ],
+    "operation": "join",
+    "name": "Roof"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 22,
+    "width": 5.0,
+    "height": 39.3,
+    "corner": [
+     -11,
+     -56.94,
+     17.4
+    ],
+    "operation": "join",
+    "name": "Wall"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1.75,
+    "width": 17.0,
+    "height": 26.7,
+    "corner": [
+     -11,
+     -56.94,
+     30
+    ],
+    "operation": "join",
+    "name": "RibL"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 1.75,
+    "width": 17.0,
+    "height": 26.7,
+    "corner": [
+     9.25,
+     -56.94,
+     30
+    ],
+    "operation": "join",
+    "name": "RibR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 5.6,
+    "height": 4.9,
+    "base": [
+     -12.49,
+     -23.74,
+     55.2
+    ],
+    "axis": "Y",
+    "operation": "join",
+    "name": "BossL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 5.6,
+    "height": 4.9,
+    "base": [
+     12.51,
+     -23.74,
+     55.2
+    ],
+    "axis": "Y",
+    "operation": "join",
+    "name": "BossR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": 13,
+    "base": [
+     -12.49,
+     -30,
+     55.2
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "CowlScrewL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": 13,
+    "base": [
+     12.51,
+     -30,
+     55.2
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "CowlScrewR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": 7.0,
+    "base": [
+     -5.25,
+     -57.94,
+     25.41
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "EddyScrewL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 3.4,
+    "height": 7.0,
+    "base": [
+     5.25,
+     -57.94,
+     25.41
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "EddyScrewR"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 14,
+    "width": 12.0,
+    "height": 8,
+    "corner": [
+     -7,
+     -53.0,
+     50
+    ],
+    "operation": "cut",
+    "name": "UsbSlot"
+   }
+  },
+  {
+   "command": "solid.box",
+   "params": {
+    "length": 50.0,
+    "width": 5.0,
+    "height": 16.700000000000003,
+    "corner": [
+     -25.0,
+     -56.94,
+     40.0
+    ],
+    "operation": "join",
+    "name": "EbbWings"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 7.5,
+    "height": 5.0,
+    "base": [
+     -21.925,
+     -61.94,
+     48.0
+    ],
+    "axis": "Y",
+    "operation": "join",
+    "name": "EbbStandoffL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 7.5,
+    "height": 5.0,
+    "base": [
+     21.925,
+     -61.94,
+     48.0
+    ],
+    "axis": "Y",
+    "operation": "join",
+    "name": "EbbStandoffR"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 4.7,
+    "height": 6.0,
+    "base": [
+     -21.925,
+     -61.94,
+     48.0
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "EbbInsertL"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "diameter": 4.7,
+    "height": 6.0,
+    "base": [
+     21.925,
+     -61.94,
+     48.0
+    ],
+    "axis": "Y",
+    "operation": "cut",
+    "name": "EbbInsertR"
+   }
+  }
+ ]
+}
