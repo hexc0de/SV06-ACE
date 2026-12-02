@@ -59,6 +59,19 @@ Then go through `config/printer.cfg` and `config/Macro.cfg`. The config changes 
 
 To roll back (if you kept Sovol's tree as above): stop Klipper, `mv ~/klipper ~/klipper.mainline && mv ~/klipper.sovol ~/klipper`, put Sovol's `printer.cfg` / `Macro.cfg` back (`sovol/printer_data/config/` in this repo), and start Klipper again.
 
+### Stock MCU firmware (for going back after a reflash)
+
+Both MCUs still run Sovol's builds of their Klipper fork `v0.12.0-267-g12cd1d9e`. None of Sovol's OTA packages (11 to 19, the last one built 2024-11-28) touch the main board. OTA 16 added the toolhead firmware and its flash script, and OTA 19 ships the same file again.
+
+| File | What | Version (from the embedded data dictionary) | MD5 |
+|---|---|---|---|
+| `sovol/extra_mcu.bin` | Toolhead STM32F103. Identical to `~/extra_mcu.bin` on the printer and to the firmware the head runs now. | `v0.12.0-267-g12cd1d9e-dirty-20240831_120341-fly-vm` | `7c2226e1467d01fdad569e4addf02929` |
+| `sovol/klipper.bin` | Main board STM32F407, from Sovol's first commit. **Older than the firmware on this board** (`…-20240821_114929-fly-vm`), which is in no OTA. | `v0.12.0-267-g12cd1d9e-dirty-20240802_141732-fly-vm` | `a28d6b48217b89980882a3bced3c939e` |
+| `sovol/root/hid-flash` | Sovol's HID bootloader flasher (aarch64), copied from `/root/hid-flash` | — | `8b19c3a99b11f09bbebf4b22b5599109` |
+| `sovol/root/extra_mcu_update.sh` | Sovol's toolhead flash script (`/root/extra_mcu_update.sh`): stops Klipper, waits for the STM32 HID bootloader, runs `hid-flash ~/extra_mcu.bin ttyACM*`, starts Klipper | — | `c7820e128e0cb3603c42eea10463fc14` |
+
+The script expects the head to be in its bootloader already. Sovol's screen client puts it there; doing that by hand has not been tried.
+
 ## Config changes vs Sovol stock
 
 ### Required for mainline
