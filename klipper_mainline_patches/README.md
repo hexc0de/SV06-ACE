@@ -5,7 +5,8 @@ Everything here was set up and tested on one printer. It is a community fork of 
 
 | Part | Version |
 |---|---|
-| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`, updated 2026-12-02) + the patch below |
+| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus two out-of-tree modules |
+| Linux MCU `mcu rpi` (`klipper_mcu`, bed accelerometer) | `v0.14.0-0-gc9559fa04`, rebuilt 2026-12-03 |
 | Main MCU `mcu` (STM32F407) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
 | Toolhead MCU `extra_mcu` (STM32F103) | **mainline** `v0.14.0` since 2026-12-02 (`firmware/extra_mcu_mainline_v0.14.0.bin`), load cell via mainline `[load_cell_probe]` |
 
@@ -41,11 +42,12 @@ To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#
 
 | Path | What it is |
 |---|---|
-| `BASE_COMMIT` | Mainline Klipper commit the patch applies to |
-| `sv06ace-mainline.patch` | Changes to mainline files (see below) |
-| `extras/hx711.py` | Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
-| `extras/gcode_shell_command.py` | Same as `sovol/kiauh/resources/gcode_shell_command.py` |
-| `extras/calibrate_shaper_config.py` | Sovol's `SAVE_INPUT_SHAPER` command |
+| `BASE_COMMIT` | Mainline Klipper commit the host runs (clean tree, `v0.14.0`) |
+| `extras/temperature_mcu_safe.py` | Sensor type `temperature_mcu_safe` for the main board MCU temperature (see below). Goes to `klippy/extras/`. |
+| `sv06ace-mainline.patch` | **Only for the stock toolhead firmware.** The patch the host needed while the head ran Sovol's firmware (until 2026-12-02). Not applied now. |
+| `extras/hx711.py` | **Only for the stock toolhead firmware.** Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
+| `extras/gcode_shell_command.py` | Not used by the current config. Same as `sovol/kiauh/resources/gcode_shell_command.py` |
+| `extras/calibrate_shaper_config.py` | Not used by the current config. Sovol's `SAVE_INPUT_SHAPER` command |
 | `kinematics/limited_cartesian.py` | Per-axis acceleration limits (`max_x_accel` / `max_y_accel`, `SET_KINEMATICS_LIMIT`). Copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); works on mainline as is. Goes to `klippy/kinematics/`. |
 | `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `load_cell_probe.cfg`, `MCU_ID.cfg`, HelixScreen includes |
 | `firmware/` | Mainline toolhead firmware and the `.config` it was built from |
@@ -53,7 +55,22 @@ To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#
 
 The `SAVE_CONFIG` block at the end of `config/printer.cfg` (z_offset, PID, bed mesh, input shaper) belongs to this printer. Recalibrate on yours.
 
-## What the patch changes
+## Klipper tree: clean since 2026-12-03
+
+With the toolhead on mainline firmware the host needs no changes to Klipper's own files. `git describe` on the printer gives `v0.14.0` without `-dirty`, so Moonraker's update manager can update Klipper normally. What happened to each hunk of the old patch:
+
+| Hunk | Now |
+|---|---|
+| `lis2dw.py` | Dropped. Both accelerometers run mainline firmware (head and `mcu rpi`) and speak the new `config_lis2dw` form. |
+| `smart_effector.py` | Dropped. `[smart_effector]` is replaced by `[load_cell_probe]`. |
+| `mcu.py` (`TRSYNC_TIMEOUT` 50 ms) | Dropped. With the default 25 ms: 4 × `G28`, `PROBE_ACCURACY` 15 samples (std dev 0.008 mm) and a full bed mesh, no "Communication timeout during homing". |
+| `temperature_mcu.py` | Moved out of the tree into `extras/temperature_mcu_safe.py`. Without it Klipper stops at connect with `float division by zero`: the STM32F407's factory calibration reads back identical. Setting `sensor_temperature1/adc1` in the config does not help, because mainline reads the factory values first. |
+
+Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klippy/kinematics/limited_cartesian.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
+
+`mcu rpi` (the linux MCU process `klipper_mcu` that drives the bed LIS2DW on `spidev1.0`) was rebuilt from the clean tree on 2026-12-03 and reports `v0.14.0-0-gc9559fa04`. To rebuild it after an update: `make KCONFIG_CONFIG=/tmp/config.linux OUT=/tmp/out_linux/` with `config.linux.old` copied to `/tmp/config.linux`, then `sudo systemctl stop klipper-mcu`, `sudo install -m 755 /tmp/out_linux/klipper.elf /usr/local/bin/klipper_mcu`, `sudo systemctl start klipper-mcu`, `FIRMWARE_RESTART`.
+
+### The old patch (stock toolhead firmware only)
 
 - **`lis2dw.py`**: the stock MCU firmware only knows the old `config_lis2dw oid=%c spi_oid=%c` command. The patch checks which form the MCU advertises and sends that one, so the accelerometers work without reflashing.
 - **`temperature_mcu.py`**: if the STM32F4 factory calibration values read back identical, mainline divides by zero. The patch then falls back to fixed typical constants.
@@ -72,16 +89,18 @@ mv klipper klipper.sovol                      # keep Sovol's fork for rollback
 git clone https://github.com/Klipper3d/klipper.git
 cd klipper
 git checkout $(cat /path/to/klipper_mainline_patches/BASE_COMMIT)
-git apply /path/to/klipper_mainline_patches/sv06ace-mainline.patch
-cp /path/to/klipper_mainline_patches/extras/*.py klippy/extras/
+cp /path/to/klipper_mainline_patches/extras/temperature_mcu_safe.py klippy/extras/
 cp /path/to/klipper_mainline_patches/kinematics/*.py klippy/kinematics/
+printf "klippy/extras/temperature_mcu_safe.py\nklippy/kinematics/limited_cartesian.py\n" >> .git/info/exclude
 ~/klippy-env/bin/pip install -r scripts/klippy-requirements.txt
 sudo systemctl restart klipper
 ```
 
+This assumes the toolhead already runs mainline firmware (see "Flashing the toolhead"). With the stock head firmware you also need `git apply sv06ace-mainline.patch`, `extras/hx711.py` and the `#LC#` sections of `printer.cfg` instead of `load_cell_probe.cfg`.
+
 Then go through `config/printer.cfg` and `config/Macro.cfg`. The config changes are listed in the next section.
 
-**Do not press "Recover" / hard reset for Klipper in Moonraker's update manager.** The tree is marked `dirty` because of the patch, and a recover throws the patch and the extras away. To update, rebase the patch onto a newer commit by hand.
+A Moonraker "Recover" (hard reset) may remove the out-of-tree files; copy them back afterwards.
 
 To roll back (if you kept Sovol's tree as above): stop Klipper, `mv ~/klipper ~/klipper.mainline && mv ~/klipper.sovol ~/klipper`, put Sovol's `printer.cfg` / `Macro.cfg` back (`sovol/printer_data/config/` in this repo), and start Klipper again.
 
