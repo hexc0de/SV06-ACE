@@ -20,7 +20,8 @@ The toolhead used to run Sovol's firmware, whose load cell logic is a closed lib
 - **Firmware:** `firmware/extra_mcu_mainline_v0.14.0.bin`, built from `firmware/extra_mcu_mainline.config`: STM32F103, 8 MHz crystal, USB on PA11/PA12, **20 KiB bootloader** (app at `0x08005000`; the stock image sets `SCB->VTOR = 0x08005000`), `INITIAL_PINS = !PB0,!PA6` (Sovol's firmware also pulls these fan pins low at boot). 43 840 bytes, about 1.2 KB left in a 64 KiB layout.
 - **Config:** `config/load_cell_probe.cfg`, included from `printer.cfg`. The old `[hx711]` / `[smart_effector]` sections are kept in `printer.cfg` commented with `#LC#`.
 - **Calibration:** `LOAD_CELL_CALIBRATE` with a kitchen scale under the nozzle (1174 g): `counts_per_gram` 207.53, `reference_tare_counts` 898889, `sensor_orientation: inverted` (counts drop under load). The tare sits about 10.7 % off centre; that is mechanical preload and only costs a little range.
-- **Result:** `LOAD_CELL_TEST_TAP` 3/3, `PROBE_ACCURACY` 10 samples at bed centre with a cold nozzle: std dev 0.0075 mm, range 0.020 mm. `z_offset` still has the Sovol-era value -0.209 and has to be rechecked.
+- **Result:** `LOAD_CELL_TEST_TAP` 3/3, `PROBE_ACCURACY` 10 samples at bed centre with a cold nozzle: std dev 0.0075 mm, range 0.020 mm. `z_offset` recalibrated 2026-12-03 with `PROBE_CALIBRATE` (paper, nozzle 140 °C, bed 60 °C): -0.220 (the Sovol-era value was -0.209).
+- **Heaters and `SAVE_CONFIG`:** running `SAVE_CONFIG` (or `RESTART`) while the nozzle is heating puts `extra_mcu` into shutdown, because its heater stops getting updates; `FIRMWARE_RESTART` clears it. With mainline on the head, `FIRMWARE_RESTART` comes back cleanly; it no longer leaves the head stuck in the bootloader as the stock firmware did.
 
 ### Flashing the toolhead
 
