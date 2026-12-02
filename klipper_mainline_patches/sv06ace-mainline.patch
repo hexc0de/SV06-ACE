@@ -109,7 +109,7 @@ index 686deea24..068809cf1 100644
          self.config_stm32f4(addr1=0x1FFFF7B8, addr2=0x1FFFF7C2)
      def config_stm32f070(self):
 diff --git a/klippy/mcu.py b/klippy/mcu.py
-index 8833a3b97..c4caa37ec 100644
+index 34551925a..2492bccb3 100644
 --- a/klippy/mcu.py
 +++ b/klippy/mcu.py
 @@ -281,7 +281,7 @@ class MCU_trsync:

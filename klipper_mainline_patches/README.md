@@ -5,7 +5,7 @@ Everything here was set up and tested on one printer. It is a community fork of 
 
 | Part | Version |
 |---|---|
-| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.13.0-800-g9cb99754c` + the patch below |
+| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`, updated 2026-12-02) + the patch below |
 | Main MCU `mcu` (STM32F407) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
 | Toolhead MCU `extra_mcu` (STM32F103) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
 
@@ -22,6 +22,7 @@ What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJU
 | `extras/hx711.py` | Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
 | `extras/gcode_shell_command.py` | Same as `sovol/kiauh/resources/gcode_shell_command.py` |
 | `extras/calibrate_shaper_config.py` | Sovol's `SAVE_INPUT_SHAPER` command |
+| `kinematics/limited_cartesian.py` | Per-axis acceleration limits (`max_x_accel` / `max_y_accel`, `SET_KINEMATICS_LIMIT`). Copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); works on mainline as is. Goes to `klippy/kinematics/`. |
 | `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `MCU_ID.cfg`, HelixScreen includes |
 
 The `SAVE_CONFIG` block at the end of `config/printer.cfg` (z_offset, PID, bed mesh, input shaper) belongs to this printer. Recalibrate on yours.
@@ -47,6 +48,7 @@ cd klipper
 git checkout $(cat /path/to/klipper_mainline_patches/BASE_COMMIT)
 git apply /path/to/klipper_mainline_patches/sv06ace-mainline.patch
 cp /path/to/klipper_mainline_patches/extras/*.py klippy/extras/
+cp /path/to/klipper_mainline_patches/kinematics/*.py klippy/kinematics/
 ~/klippy-env/bin/pip install -r scripts/klippy-requirements.txt
 sudo systemctl restart klipper
 ```
@@ -62,6 +64,12 @@ To roll back (if you kept Sovol's tree as above): stop Klipper, `mv ~/klipper ~/
 ### Required for mainline
 
 - `[printer]`: `max_accel_to_decel` → `minimum_cruise_ratio: 0.5` (the old option is gone in mainline).
+
+### Per-axis acceleration (2026-12-02)
+
+- `[printer] kinematics: limited_cartesian` with `max_x_accel: 7700` (head) and `max_y_accel: 3400` (bed). Both values are the `SHAPER_CALIBRATE` suggestions for MZV at 51.0 Hz (X) and 34.4 Hz (Y). `max_accel: 20000` stays as the overall ceiling; the slicer's M204 is a third limit.
+- Before `SHAPER_CALIBRATE`, lift the limits: `SET_KINEMATICS_LIMIT X_ACCEL=20000 Y_ACCEL=20000`. Otherwise the Y sweep is capped at 3400 mm/s² while `resonance_tester` asks for up to 6000 (`accel_per_hz` 100 × 60 Hz). A restart or `SAVE_CONFIG` brings the config limits back.
+- To go back: `kinematics: cartesian` and remove `max_x_accel` / `max_y_accel`.
 - `END_PRINT` / `CANCEL_PRINT`: `SET_GCODE_OFFSET Z=0 MOVE=1` → `SET_GCODE_OFFSET Z=0`.
   - Mainline clears homing on `M84`. When a babystep was active, the offset move ran after `M84` and failed with "Must home axis first", and the print was marked *cancelled*.
   - With babystep at 0 the move has zero length and is skipped, so this shows up only after Z was adjusted during the print.
