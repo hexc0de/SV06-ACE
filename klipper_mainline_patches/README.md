@@ -7,11 +7,34 @@ Everything here was set up and tested on one printer. It is a community fork of 
 |---|---|
 | Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`, updated 2026-12-02) + the patch below |
 | Main MCU `mcu` (STM32F407) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
-| Toolhead MCU `extra_mcu` (STM32F103) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
+| Toolhead MCU `extra_mcu` (STM32F103) | **mainline** `v0.14.0` since 2026-12-02 (`firmware/extra_mcu_mainline_v0.14.0.bin`), load cell via mainline `[load_cell_probe]` |
 
-Klipper warns that the MCU firmware version differs from the host. That warning is harmless here: the MCU command set is compatible, and Klipper stops only if the protocol really is incompatible. Not reflashing the MCUs means the stock load cell firmware on the toolhead stays as it is, and you can still go back to Sovol's host software.
+Klipper warns that the main MCU firmware version differs from the host. That warning is harmless here: the MCU command set is compatible, and Klipper stops only if the protocol really is incompatible.
 
 What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJUST`), both LIS2DW accelerometers (input shaper), MCU temperature sensors, HelixScreen, Mainsail.
+
+## Toolhead on mainline firmware (2026-12-02)
+
+The toolhead used to run Sovol's firmware, whose load cell logic is a closed library (`sovol/klipper/src/libdev_hx711.a`, driven by `extras/hx711.py` + `[smart_effector]` through a PB5 → PB6 trigger loop). It now runs plain mainline 0.14 and uses mainline's own `[load_cell_probe]` with the HX711 (DOUT PB15, SCLK PB13, 80 SPS).
+
+- **Firmware:** `firmware/extra_mcu_mainline_v0.14.0.bin`, built from `firmware/extra_mcu_mainline.config`: STM32F103, 8 MHz crystal, USB on PA11/PA12, **20 KiB bootloader** (app at `0x08005000`; the stock image sets `SCB->VTOR = 0x08005000`), `INITIAL_PINS = !PB0,!PA6` (Sovol's firmware also pulls these fan pins low at boot). 43 840 bytes, about 1.2 KB left in a 64 KiB layout.
+- **Config:** `config/load_cell_probe.cfg`, included from `printer.cfg`. The old `[hx711]` / `[smart_effector]` sections are kept in `printer.cfg` commented with `#LC#`.
+- **Calibration:** `LOAD_CELL_CALIBRATE` with a kitchen scale under the nozzle (1174 g): `counts_per_gram` 207.53, `reference_tare_counts` 898889, `sensor_orientation: inverted` (counts drop under load). The tare sits about 10.7 % off centre; that is mechanical preload and only costs a little range.
+- **Result:** `LOAD_CELL_TEST_TAP` 3/3, `PROBE_ACCURACY` 10 samples at bed centre with a cold nozzle: std dev 0.0075 mm, range 0.020 mm. `z_offset` still has the Sovol-era value -0.209 and has to be rechecked.
+
+### Flashing the toolhead
+
+The Makerbase bootloader on the head only talks to `hid-flash` in its **power-on window** (about 10 s after power is applied, longer while commands keep coming). After a software reset (`FIRMWARE_RESTART`), which is what Sovol's `extra_mcu_update.sh` relies on, the bootloader shows up as `STM32_Virtual_ComPort` but never answers and stays there until the next power cycle.
+
+So the flash runs from a one-shot systemd service at boot (`bootflash/`):
+
+1. Copy the image to `~/bootflash/firmware.bin`, `run.sh` to `~/bootflash/`, `bootflash.service` to `/etc/systemd/system/`, then `sudo systemctl enable bootflash.service`.
+2. Power-cycle the printer. The service disables itself first, waits for the bootloader, runs `/root/hid-flash firmware.bin ttyACM0`, waits for the Klipper USB device and restarts Klipper. Logs: `~/bootflash/bootflash.log`, `~/bootflash/hid-flash.out`.
+3. Flashing takes about 3 minutes (~250 bytes/s). Do not switch off during that time. Wi-Fi did not come up on the boots that flashed; a normal power cycle afterwards fixed it.
+
+The service is `Type=simple` on purpose: as a `oneshot` in `sysinit.target` it held up the whole boot for minutes.
+
+To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#` sections and remove the `load_cell_probe.cfg` include and the `[load_cell_probe]` autosave entries.
 
 ## Files
 
@@ -23,7 +46,9 @@ What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJU
 | `extras/gcode_shell_command.py` | Same as `sovol/kiauh/resources/gcode_shell_command.py` |
 | `extras/calibrate_shaper_config.py` | Sovol's `SAVE_INPUT_SHAPER` command |
 | `kinematics/limited_cartesian.py` | Per-axis acceleration limits (`max_x_accel` / `max_y_accel`, `SET_KINEMATICS_LIMIT`). Copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); works on mainline as is. Goes to `klippy/kinematics/`. |
-| `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `MCU_ID.cfg`, HelixScreen includes |
+| `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `load_cell_probe.cfg`, `MCU_ID.cfg`, HelixScreen includes |
+| `firmware/` | Mainline toolhead firmware and the `.config` it was built from |
+| `bootflash/` | One-shot systemd service that flashes the toolhead in the bootloader's power-on window |
 
 The `SAVE_CONFIG` block at the end of `config/printer.cfg` (z_offset, PID, bed mesh, input shaper) belongs to this printer. Recalibrate on yours.
 
