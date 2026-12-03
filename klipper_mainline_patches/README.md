@@ -5,7 +5,7 @@ Everything here was set up and tested on one printer. It is a community fork of 
 
 | Part | Version |
 |---|---|
-| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus two out-of-tree modules |
+| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus one out-of-tree module |
 | Linux MCU `mcu rpi` (`klipper_mcu`, bed accelerometer) | `v0.14.0-0-gc9559fa04`, rebuilt 2026-12-03 |
 | Main MCU `mcu` (STM32F407) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
 | Toolhead MCU `extra_mcu` (STM32F103) | **mainline** `v0.14.0` since 2026-12-02 (`firmware/extra_mcu_mainline_v0.14.0.bin`), load cell via mainline `[load_cell_probe]` |
@@ -23,6 +23,7 @@ The toolhead used to run Sovol's firmware, whose load cell logic is a closed lib
 - **Calibration:** `LOAD_CELL_CALIBRATE` with a kitchen scale under the nozzle (1174 g): `counts_per_gram` 207.53, `reference_tare_counts` 898889, `sensor_orientation: inverted` (counts drop under load). The tare sits about 10.7 % off centre; that is mechanical preload and only costs a little range.
 - **Result:** `LOAD_CELL_TEST_TAP` 3/3, `PROBE_ACCURACY` 10 samples at bed centre with a cold nozzle: std dev 0.0075 mm, range 0.020 mm. `z_offset` from `PROBE_CALIBRATE` on paper (nozzle 140 °C, bed 60 °C) was -0.220, and the first layer printed far too high and came off. A first-layer test with live babystepping settled at -0.150 on top of -0.145, so **`z_offset` = +0.005** (2026-12-03). With this probe the paper test leaves the nozzle about 0.2 mm too high; calibrate with a first-layer test instead (lowering the nozzle by d means `z_offset` += d). On the old (worn, grooved) side of the PEI sheet the bed measured as a bowl, centre about 0.15 mm below the edges; after flipping the sheet to its unused textured side the 7×7 mesh spans only 0.096 mm, so most of that was the sheet. The mesh is now `probe_count: 7,7` (was 5,5). The +0.005 offset was confirmed on the new side with a 9-pad first-layer test: all pads good except a slightly over-squished front-left corner, which lies outside the mesh (`mesh_min` 10,10). `TRIGGER_FORCE` 30/75/150 g changes the probed height by at most ~0.015 mm, so the bed does not flex under the probe.
 - **Heaters and `SAVE_CONFIG`:** running `SAVE_CONFIG` (or `RESTART`) while the nozzle is heating puts `extra_mcu` into shutdown, because its heater stops getting updates; `FIRMWARE_RESTART` clears it. With mainline on the head, `FIRMWARE_RESTART` comes back cleanly; it no longer leaves the head stuck in the bootloader as the stock firmware did.
+- **Tap fit failures (`Insufficient ascent samples ... for piecewise fit`):** the 0.14 tap analysis fits the force curve while the nozzle lifts off and needs at least 3 samples on each side of the contact. It failed when Z was homed on the soft silicone wiper behind the bed (stock `CLEAN_NOZZLE` homes there at 200 °C) and when a blob of PLA hung on the nozzle. `CLEAN_NOZZLE` in `config/Macro.cfg` now homes Z on the bed centre before heating; the wiper top is +0.07…+0.16 mm above the bed, so the Z-0.3 wipes press 0.37…0.46 mm into it. `lift_speed: 5` was tried and made fits fail on the bed too; it stays at 10. Keep the nozzle clean before probing.
 
 ### Flashing the toolhead
 
@@ -93,7 +94,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 | `extras/hx711.py` | **Only for the stock toolhead firmware.** Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
 | `extras/gcode_shell_command.py` | Not used by the current config. Same as `sovol/kiauh/resources/gcode_shell_command.py` |
 | `extras/calibrate_shaper_config.py` | Not used by the current config. Sovol's `SAVE_INPUT_SHAPER` command |
-| `kinematics/limited_cartesian.py` | Per-axis acceleration limits (`max_x_accel` / `max_y_accel`, `SET_KINEMATICS_LIMIT`). Copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); works on mainline as is. Goes to `klippy/kinematics/`. |
+| `kinematics/limited_cartesian.py` | **Not used** (dropped 2026-12-03, see "Per-axis acceleration"). Per-axis acceleration limits copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); it does work on mainline as is. |
 | `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `load_cell_probe.cfg`, `MCU_ID.cfg`, HelixScreen includes |
 | `firmware/` | Mainline toolhead firmware and the `.config` it was built from |
 | `bootflash/` | udev rule + service + script that flash the toolhead in the bootloader's power-on window, once, when `~/bootflash/ARMED` exists |
@@ -111,7 +112,7 @@ With the toolhead on mainline firmware the host needs no changes to Klipper's ow
 | `mcu.py` (`TRSYNC_TIMEOUT` 50 ms) | Dropped. With the default 25 ms: 4 × `G28`, `PROBE_ACCURACY` 15 samples (std dev 0.008 mm) and a full bed mesh, no "Communication timeout during homing". |
 | `temperature_mcu.py` | Moved out of the tree into `extras/temperature_mcu_safe.py`. Without it Klipper stops at connect with `float division by zero`: the STM32F407's factory calibration reads back identical. Setting `sensor_temperature1/adc1` in the config does not help, because mainline reads the factory values first. |
 
-Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klippy/kinematics/limited_cartesian.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
+Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
 
 `mcu rpi` (the linux MCU process `klipper_mcu` that drives the bed LIS2DW on `spidev1.0`) was rebuilt from the clean tree on 2026-12-03 and reports `v0.14.0-0-gc9559fa04`. To rebuild it after an update: `make KCONFIG_CONFIG=/tmp/config.linux OUT=/tmp/out_linux/` with `config.linux.old` copied to `/tmp/config.linux`, then `sudo systemctl stop klipper-mcu`, `sudo install -m 755 /tmp/out_linux/klipper.elf /usr/local/bin/klipper_mcu`, `sudo systemctl start klipper-mcu`, `FIRMWARE_RESTART`.
 
@@ -135,8 +136,7 @@ git clone https://github.com/Klipper3d/klipper.git
 cd klipper
 git checkout $(cat /path/to/klipper_mainline_patches/BASE_COMMIT)
 cp /path/to/klipper_mainline_patches/extras/temperature_mcu_safe.py klippy/extras/
-cp /path/to/klipper_mainline_patches/kinematics/*.py klippy/kinematics/
-printf "klippy/extras/temperature_mcu_safe.py\nklippy/kinematics/limited_cartesian.py\n" >> .git/info/exclude
+echo "klippy/extras/temperature_mcu_safe.py" >> .git/info/exclude
 ~/klippy-env/bin/pip install -r scripts/klippy-requirements.txt
 sudo systemctl restart klipper
 ```
@@ -168,11 +168,12 @@ The script expects the head to be in its bootloader already. Sovol's screen clie
 
 - `[printer]`: `max_accel_to_decel` → `minimum_cruise_ratio: 0.5` (the old option is gone in mainline).
 
-### Per-axis acceleration (2026-12-02)
+### Per-axis acceleration (tried 2026-12-02, dropped 2026-12-03)
 
-- `[printer] kinematics: limited_cartesian` with `max_x_accel: 7700` (head) and `max_y_accel: 3400` (bed). Both values are the `SHAPER_CALIBRATE` suggestions for MZV at 51.0 Hz (X) and 34.4 Hz (Y). `max_accel: 20000` stays as the overall ceiling; the slicer's M204 is a third limit.
-- Before `SHAPER_CALIBRATE`, lift the limits: `SET_KINEMATICS_LIMIT X_ACCEL=20000 Y_ACCEL=20000`. Otherwise the Y sweep is capped at 3400 mm/s² while `resonance_tester` asks for up to 6000 (`accel_per_hz` 100 × 60 Hz). A restart or `SAVE_CONFIG` brings the config limits back.
-- To go back: `kinematics: cartesian` and remove `max_x_accel` / `max_y_accel`.
+- Tried `kinematics: limited_cartesian` (from Kalico) with `max_x_accel: 7700` (head) and `max_y_accel: 3400` (bed), the `SHAPER_CALIBRATE` suggestions for MZV at 51.0 Hz (X) and 34.4 Hz (Y).
+- Result on an Orca calibration cube (outer walls 6000 mm/s² at 200 mm/s): the vertical edges came out rippled and uneven. Same G-code with the limits lifted (`SET_KINEMATICS_LIMIT X_ACCEL=20000 Y_ACCEL=20000`) and then on plain `cartesian`: clearly cleaner edges, the two indistinguishable. At every corner X ran at 6000 and Y at 3400, so the toolhead braked and accelerated differently around the corner and pressure advance (tuned at one acceleration) over- or under-shot.
+- Back on `kinematics: cartesian`. Limit wall accelerations in the slicer instead (e.g. outer walls ~3500–4000, infill/travel higher); that keeps Y ringing down without changing the acceleration in the middle of a corner.
+- If it is ever tried again: lift the limits before `SHAPER_CALIBRATE`, or the Y sweep is capped below what `resonance_tester` asks for.
 - `END_PRINT` / `CANCEL_PRINT`: `SET_GCODE_OFFSET Z=0 MOVE=1` → `SET_GCODE_OFFSET Z=0`.
   - Mainline clears homing on `M84`. When a babystep was active, the offset move ran after `M84` and failed with "Must home axis first", and the print was marked *cancelled*.
   - With babystep at 0 the move has zero length and is skipped, so this shows up only after Z was adjusted during the print.
