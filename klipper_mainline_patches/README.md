@@ -38,6 +38,26 @@ The service is `Type=simple` on purpose: as a `oneshot` in `sysinit.target` it h
 
 To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#` sections and remove the `load_cell_probe.cfg` include and the `[load_cell_probe]` autosave entries.
 
+## Main board (prepared 2026-12-03, NOT flashed yet)
+
+- **Chip:** GD32F425, an STM32F407 clone (per [alkalint's guide](https://github.com/alkalint/Mainline-Klipper-for-the-Sovol-SV06-ACE)). 8 MHz crystal: the stock firmware programs `RCC->PLLCFGR = 0x07402a04`.
+- **Bootloader:** Makerbase UART bootloader on USART1 (`/dev/ttyS1`), application at `0x08008000` (32 KiB). It is **not Katapult**, whatever Sovol support says: it has no Katapult signature, so Klipper's serial bootloader request is ignored. It contains the text commands `bootloader`, `start`, `ok1`, `ok2`, `ok`, `finish` and speaks the same `hid-flash` protocol as the toolhead.
+- **Entry:** after a reset the bootloader waits about 1 s before jumping to the application. Sending Klipper's `reset` command to the running firmware and opening `ttyS1` at 115200 right away works: the `hid-flash` "basic" command was answered 20 ms after the reset (`a5 00 00 02 01 01 6f ba`), and without further commands the board went back to Klipper. That is presumably what Sovol's `/root/mcu_update.sh` (`hid-flash klipper.bin ttyS1`) relies on.
+- **Risk:** the 1 s window is only reachable from a running firmware. A firmware that does not start, or a flash that breaks off, can only be recovered over SWD (pads next to the MCU: VDD, GND, SWDIO, SWCLK, RST) with an ST-Link. Do not flash the main board without one at hand.
+- **Prepared:** `firmware/mainboard_mainline_v0.14.0.bin` (44 040 bytes) from `firmware/mainboard_mainline.config`: F407, 8 MHz, 32 KiB bootloader, USART1 PA10/PA9, 250000. Checked against the stock image: same stack pointer, VTOR value, PLL setting, serial pins and baud.
+
+### Stock dumps (`firmware/stock_dumps/`)
+
+Read 2026-12-03 through Klipper's `debug_read` command (a temporary read-only `FLASH_DUMP` module, since removed):
+
+| File | What | MD5 |
+|---|---|---|
+| `bl_mainboard_0x08000000_32k.bin` | Main board bootloader area (10.6 KiB used) | `c51764a95ea2cc2c5ec3ec15319700cd` |
+| `bl_toolhead_0x08000000_20k.bin` | Toolhead bootloader area (14 KiB used, USB `0483:5740`) | `1a06cd4b40242b50d1380df52a283408` |
+| `mainboard_app_v0.12.0-267-20240821_0x08008000.bin` | The main board firmware as installed (`v0.12.0-267-…-20240821_114929`), newer than `sovol/klipper.bin` | `2d74f8a46b149451030dfd6f59a84bc9` |
+
+With these and an ST-Link both MCUs can be put back to their factory state.
+
 ## Files
 
 | Path | What it is |
