@@ -1,0 +1,2 @@
+# SV06 ACE toolhead bootloader (Makerbase, ST VCP ids): start the one-shot flasher if armed
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="5740", TAG+="systemd", ENV{SYSTEMD_WANTS}+="bootflash.service"

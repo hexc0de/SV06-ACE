@@ -1,10 +1,7 @@
 [Unit]
-Description=One-shot toolhead flash in bootloader window (SV06 ACE)
+Description=Toolhead flash in bootloader window (SV06 ACE), started by udev, armed by ~/bootflash/ARMED
 DefaultDependencies=no
-After=local-fs.target systemd-udevd.service
-Before=klipper.service
+After=systemd-remount-fs.service
 [Service]
 Type=simple
 ExecStart=/home/sovol/bootflash/run.sh
-[Install]
-WantedBy=sysinit.target

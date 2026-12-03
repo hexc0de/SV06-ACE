@@ -18,7 +18,7 @@ What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJU
 
 The toolhead used to run Sovol's firmware, whose load cell logic is a closed library (`sovol/klipper/src/libdev_hx711.a`, driven by `extras/hx711.py` + `[smart_effector]` through a PB5 → PB6 trigger loop). It now runs plain mainline 0.14 and uses mainline's own `[load_cell_probe]` with the HX711 (DOUT PB15, SCLK PB13, 80 SPS).
 
-- **Firmware:** `firmware/extra_mcu_mainline_v0.14.0.bin`, built from `firmware/extra_mcu_mainline.config`: STM32F103, 8 MHz crystal, USB on PA11/PA12, **20 KiB bootloader** (app at `0x08005000`; the stock image sets `SCB->VTOR = 0x08005000`), `INITIAL_PINS = !PB0,!PA6` (Sovol's firmware also pulls these fan pins low at boot). 43 840 bytes, about 1.2 KB left in a 64 KiB layout.
+- **Firmware:** `firmware/extra_mcu_mainline_v0.14.0.bin`, built from `firmware/extra_mcu_mainline.config`: STM32F103, 8 MHz crystal, USB on PA11/PA12, **20 KiB bootloader** (app at `0x08005000`; the stock image sets `SCB->VTOR = 0x08005000`), `INITIAL_PINS = !PB0,!PA6` (Sovol's firmware also pulls these fan pins low at boot). Since 2026-12-03 it is built on the printer (see "Building firmware on the printer"): 37 080 bytes, version `v0.14.0-0-gc9559fa04`, about 8 KB left in a 64 KiB layout. The first image, built on a Mac with GCC 15.2, was 43 840 bytes.
 - **Config:** `config/load_cell_probe.cfg`, included from `printer.cfg`. The old `[hx711]` / `[smart_effector]` sections are kept in `printer.cfg` commented with `#LC#`.
 - **Calibration:** `LOAD_CELL_CALIBRATE` with a kitchen scale under the nozzle (1174 g): `counts_per_gram` 207.53, `reference_tare_counts` 898889, `sensor_orientation: inverted` (counts drop under load). The tare sits about 10.7 % off centre; that is mechanical preload and only costs a little range.
 - **Result:** `LOAD_CELL_TEST_TAP` 3/3, `PROBE_ACCURACY` 10 samples at bed centre with a cold nozzle: std dev 0.0075 mm, range 0.020 mm. `z_offset` recalibrated 2026-12-03 with `PROBE_CALIBRATE` (paper, nozzle 140 °C, bed 60 °C): -0.220 (the Sovol-era value was -0.209).
@@ -28,15 +28,40 @@ The toolhead used to run Sovol's firmware, whose load cell logic is a closed lib
 
 The Makerbase bootloader on the head only talks to `hid-flash` in its **power-on window** (about 10 s after power is applied, longer while commands keep coming). After a software reset (`FIRMWARE_RESTART`), which is what Sovol's `extra_mcu_update.sh` relies on, the bootloader shows up as `STM32_Virtual_ComPort` but never answers and stays there until the next power cycle.
 
-So the flash runs from a one-shot systemd service at boot (`bootflash/`):
+**Timing matters.** The window runs from about 1.2 s to 10.9 s after power-on; the first command has to arrive well inside it. Flashes that started `hid-flash` at ~7.5–8.7 s worked. Two that started at ~9.4 s failed: once the bootloader answered and then dropped off USB after the first 1 KB page, once it never answered and hung until the next power cycle. In both cases the head was left without a working firmware but the bootloader stayed intact, and the next flash fixed it.
 
-1. Copy the image to `~/bootflash/firmware.bin`, `run.sh` to `~/bootflash/`, `bootflash.service` to `/etc/systemd/system/`, then `sudo systemctl enable bootflash.service`.
-2. Power-cycle the printer. The service disables itself first, waits for the bootloader, runs `/root/hid-flash firmware.bin ttyACM0`, waits for the Klipper USB device and restarts Klipper. Logs: `~/bootflash/bootflash.log`, `~/bootflash/hid-flash.out`.
-3. Flashing takes about 3 minutes (~250 bytes/s). Do not switch off during that time. Wi-Fi did not come up on the boots that flashed; a normal power cycle afterwards fixed it.
+So the flash is started by udev the moment the bootloader's USB device appears, and only when armed (`bootflash/`):
 
-The service is `Type=simple` on purpose: as a `oneshot` in `sysinit.target` it held up the whole boot for minutes.
+1. Install once: `run.sh` to `~/bootflash/`, `bootflash.service` to `/etc/systemd/system/`, `99-bootflash.rules` to `/etc/udev/rules.d/`, then `sudo systemctl daemon-reload && sudo udevadm control --reload`.
+2. To flash: copy the image to `~/bootflash/firmware.bin` and `touch ~/bootflash/ARMED`.
+3. Power-cycle the printer. When the bootloader (`0483:5740`) shows up, udev starts `bootflash.service`. `run.sh` renames `ARMED` to `ARMED.taken` first (so it runs once), finds the bootloader's `ttyACM`, runs `/root/hid-flash firmware.bin ttyACMx`, waits for the Klipper USB device and restarts Klipper. Logs: `~/bootflash/bootflash.log`, `~/bootflash/hid-flash.out`.
+4. Flashing takes about 2.5 minutes (~250 bytes/s). Klipper reports `extra_mcu: Unable to connect` until it is done. Do not switch off during that time.
+
+History: the first version was a service in `sysinit.target`. As a `oneshot` it held up the whole boot (and Wi-Fi failed to come up); as `Type=simple` it started too late on a slow boot, which caused the two failures above.
 
 To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#` sections and remove the `load_cell_probe.cfg` include and the `[load_cell_probe]` autosave entries.
+
+## Building firmware on the printer
+
+Debian 11's ARM toolchain works and gives smaller images than GCC 15.2 (head 37 080 vs 43 840 bytes, main board 37 048 vs 44 040):
+
+```bash
+sudo apt-get install --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi   # GCC 8.3.1, ~0.8 GB
+sudo apt-get install --reinstall binutils-arm-none-eabi   # Sovol's image had the package registered but its files deleted
+sudo apt-get clean
+```
+
+Sovol's `~/printer_data/start.sh` purges `gcc-arm-none-eabi` and `libnewlib-arm-none-eabi` on every boot; on this printer those two `nohup` lines are commented out.
+
+Build out of tree so the Klipper checkout stays clean (about 5 minutes each with `-j2`):
+
+```bash
+cd ~/klipper
+cp /path/to/firmware/extra_mcu_mainline.config /tmp/head.config
+make KCONFIG_CONFIG=/tmp/head.config OUT=/tmp/out_head/ olddefconfig
+make KCONFIG_CONFIG=/tmp/head.config OUT=/tmp/out_head/ -j2
+# main board: the same with firmware/mainboard_mainline.config and OUT=/tmp/out_mb/
+```
 
 ## Main board (prepared 2026-12-03, NOT flashed yet)
 
@@ -44,7 +69,7 @@ To go back to stock: flash `sovol/extra_mcu.bin` the same way, restore the `#LC#
 - **Bootloader:** Makerbase UART bootloader on USART1 (`/dev/ttyS1`), application at `0x08008000` (32 KiB). It is **not Katapult**, whatever Sovol support says: it has no Katapult signature, so Klipper's serial bootloader request is ignored. It contains the text commands `bootloader`, `start`, `ok1`, `ok2`, `ok`, `finish` and speaks the same `hid-flash` protocol as the toolhead.
 - **Entry:** after a reset the bootloader waits about 1 s before jumping to the application. Sending Klipper's `reset` command to the running firmware and opening `ttyS1` at 115200 right away works: the `hid-flash` "basic" command was answered 20 ms after the reset (`a5 00 00 02 01 01 6f ba`), and without further commands the board went back to Klipper. That is presumably what Sovol's `/root/mcu_update.sh` (`hid-flash klipper.bin ttyS1`) relies on.
 - **Risk:** the 1 s window is only reachable from a running firmware. A firmware that does not start, or a flash that breaks off, can only be recovered over SWD (pads next to the MCU: VDD, GND, SWDIO, SWCLK, RST) with an ST-Link. Do not flash the main board without one at hand.
-- **Prepared:** `firmware/mainboard_mainline_v0.14.0.bin` (44 040 bytes) from `firmware/mainboard_mainline.config`: F407, 8 MHz, 32 KiB bootloader, USART1 PA10/PA9, 250000. Checked against the stock image: same stack pointer, VTOR value, PLL setting, serial pins and baud.
+- **Prepared:** `firmware/mainboard_mainline_v0.14.0.bin` (37 048 bytes, built on the printer, `v0.14.0-0-gc9559fa04`) from `firmware/mainboard_mainline.config`: F407, 8 MHz, 32 KiB bootloader, USART1 PA10/PA9, 250000. Checked against the stock image: same stack pointer, VTOR value, PLL setting, serial pins and baud.
 
 ### Stock dumps (`firmware/stock_dumps/`)
 
@@ -71,7 +96,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 | `kinematics/limited_cartesian.py` | Per-axis acceleration limits (`max_x_accel` / `max_y_accel`, `SET_KINEMATICS_LIMIT`). Copied unchanged from Kalico (`KalicoCrew/kalico` @ `122c70c8`); works on mainline as is. Goes to `klippy/kinematics/`. |
 | `config/` | Live printer config: `printer.cfg`, `Macro.cfg`, `fast_z_home.cfg`, `load_cell_probe.cfg`, `MCU_ID.cfg`, HelixScreen includes |
 | `firmware/` | Mainline toolhead firmware and the `.config` it was built from |
-| `bootflash/` | One-shot systemd service that flashes the toolhead in the bootloader's power-on window |
+| `bootflash/` | udev rule + service + script that flash the toolhead in the bootloader's power-on window, once, when `~/bootflash/ARMED` exists |
 
 The `SAVE_CONFIG` block at the end of `config/printer.cfg` (z_offset, PID, bed mesh, input shaper) belongs to this printer. Recalibrate on yours.
 
