@@ -90,6 +90,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 |---|---|
 | `BASE_COMMIT` | Mainline Klipper commit the host runs (clean tree, `v0.14.0`) |
 | `extras/temperature_mcu_safe.py` | Sensor type `temperature_mcu_safe` for the main board MCU temperature (see below). Goes to `klippy/extras/`. |
+| `extras/load_cell_tap_fallback.py` | `G28` survives a dirty nozzle: falls back to the raw load cell trigger point when the tap fit fails (see "Dirty nozzle" below). Goes to `klippy/extras/`. |
 | `sv06ace-mainline.patch` | **Only for the stock toolhead firmware.** The patch the host needed while the head ran Sovol's firmware (until 2026-12-02). Not applied now. |
 | `extras/hx711.py` | **Only for the stock toolhead firmware.** Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
 | `extras/gcode_shell_command.py` | Not used by the current config. Same as `sovol/kiauh/resources/gcode_shell_command.py` |
@@ -112,7 +113,7 @@ With the toolhead on mainline firmware the host needs no changes to Klipper's ow
 | `mcu.py` (`TRSYNC_TIMEOUT` 50 ms) | Dropped. With the default 25 ms: 4 × `G28`, `PROBE_ACCURACY` 15 samples (std dev 0.008 mm) and a full bed mesh, no "Communication timeout during homing". |
 | `temperature_mcu.py` | Moved out of the tree into `extras/temperature_mcu_safe.py`. Without it Klipper stops at connect with `float division by zero`: the STM32F407's factory calibration reads back identical. Setting `sensor_temperature1/adc1` in the config does not help, because mainline reads the factory values first. |
 
-Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
+Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klippy/extras/load_cell_tap_fallback.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
 
 `mcu rpi` (the linux MCU process `klipper_mcu` that drives the bed LIS2DW on `spidev1.0`) was rebuilt from the clean tree on 2026-12-03 and reports `v0.14.0-0-gc9559fa04`. To rebuild it after an update: `make KCONFIG_CONFIG=/tmp/config.linux OUT=/tmp/out_linux/` with `config.linux.old` copied to `/tmp/config.linux`, then `sudo systemctl stop klipper-mcu`, `sudo install -m 755 /tmp/out_linux/klipper.elf /usr/local/bin/klipper_mcu`, `sudo systemctl start klipper-mcu`, `FIRMWARE_RESTART`.
 
@@ -136,7 +137,9 @@ git clone https://github.com/Klipper3d/klipper.git
 cd klipper
 git checkout $(cat /path/to/klipper_mainline_patches/BASE_COMMIT)
 cp /path/to/klipper_mainline_patches/extras/temperature_mcu_safe.py klippy/extras/
+cp /path/to/klipper_mainline_patches/extras/load_cell_tap_fallback.py klippy/extras/
 echo "klippy/extras/temperature_mcu_safe.py" >> .git/info/exclude
+echo "klippy/extras/load_cell_tap_fallback.py" >> .git/info/exclude
 ~/klippy-env/bin/pip install -r scripts/klippy-requirements.txt
 sudo systemctl restart klipper
 ```
@@ -214,6 +217,24 @@ Replaces Sovol's `[homing_override]`.
 |---|---|---|
 | Z 200 | ~75 s | 30 s |
 | Z 50 | ~30 s | 20 s |
+
+### Dirty nozzle: rough Z homing and automatic wipe (2026-12-04)
+
+Mainline `load_cell_probe` does not use the 75 g trigger point as the result. It lifts the nozzle and fits the force curve of the ascent to find the moment of contact. With a blob of plastic on the nozzle (and on a hot nozzle over the soft wiper) the curve is smeared and the fit fails with `Insufficient ascent samples`. That aborts `G28` and any macro that called it, and G-code macros cannot catch errors, so the nozzle had to be cleaned by hand before homing.
+
+`extras/load_cell_tap_fallback.py` (`[load_cell_tap_fallback]` in `load_cell_probe.cfg`) wraps the fit:
+- During `G28` only, a failed fit falls back to the raw trigger point, prints a warning and sets `printer.load_cell_tap_fallback.last_home_rough`. A successful fit is used unchanged.
+- `PROBE`, `PROBE_ACCURACY`, `Z_TILT_ADJUST` and `BED_MESH_CALIBRATE` are not affected: a failed fit there is still an error.
+- `SET_TAP_FALLBACK ENABLE=0|1` switches it; `SET_TAP_FALLBACK TEST_FAIL=n` makes the next n `G28` touches take the fallback, for testing.
+- Measured at the bed centre with a clean nozzle: after a rough home the bed is at Z +0.134, after a precise one at +0.006, so the raw trigger point is ~0.13 mm past contact (HX711 delay at the 1.5 mm/s second touch). With a blob the error goes the other way by the blob's height.
+- Klipper's `RESTART` does not reload Python modules: after changing the file restart the `klipper` service.
+
+`CLEAN_NOZZLE` (`config/Macro.cfg`) now runs without hands:
+1. Home Z on the bed with a cold nozzle (rough if the nozzle is dirty).
+2. `_WIPE_NOZZLE`: heat to 200 C, wipe on the silicone wiper, cool to 130 C.
+3. Home Z on the bed again. If that home was still rough, wipe and home once more (`_CLEAN_NOZZLE_RETRY`); if it is still rough after that, stop with an error (`_CLEAN_NOZZLE_FINAL_CHECK`).
+
+Z is homed on the bed, never on the wiper. Over the cold wiper the fit did succeed (2026-12-04), but it failed there on a hot nozzle.
 
 ### Other changes on this printer
 
