@@ -54,6 +54,8 @@ sudo apt-get clean
 
 Sovol's `~/printer_data/start.sh` purges `gcc-arm-none-eabi` and `libnewlib-arm-none-eabi` on every boot; on this printer those two `nohup` lines are commented out.
 
+The toolchain takes about 1.1 GB of the 7.1 GB root, so it is **not kept installed**: after both boards were flashed it was purged again (2026-12-05, together with `binutils-arm-none-eabi` and `libnewlib-dev`; the free space went from 0.7 to 2.0 GB). Install it with the commands above before the next build. Since `binutils-arm-none-eabi` is now purged properly, a plain install brings its files back.
+
 Build out of tree so the Klipper checkout stays clean (about 5 minutes each with `-j2`):
 
 ```bash
