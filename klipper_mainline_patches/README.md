@@ -3,14 +3,16 @@
 This folder documents how a Sovol SV06 ACE runs on **mainline Klipper** instead of Sovol's fork.
 Everything here was set up and tested on one printer. It is a community fork of the official repo, not supported by Sovol.
 
+**Step-by-step guide for a stock printer: [MIGRATION.md](MIGRATION.md).** This file is the reference behind it.
+
 | Part | Version |
 |---|---|
-| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus one out-of-tree module |
+| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus three out-of-tree modules |
 | Linux MCU `mcu rpi` (`klipper_mcu`, bed accelerometer) | `v0.14.0-0-gc9559fa04`, rebuilt 2026-12-03 |
-| Main MCU `mcu` (STM32F407) | **stock** Sovol firmware `v0.12.0-267`, not reflashed |
+| Main MCU `mcu` (GD32F425, STM32F407 clone) | **mainline** `v0.14.0` since 2026-12-05 (`firmware/mainboard_mainline_v0.14.0.bin`), flashed over SWD |
 | Toolhead MCU `extra_mcu` (STM32F103) | **mainline** `v0.14.0` since 2026-12-02 (`firmware/extra_mcu_mainline_v0.14.0.bin`), load cell via mainline `[load_cell_probe]` |
 
-Klipper warns that the main MCU firmware version differs from the host. That warning is harmless here: the MCU command set is compatible, and Klipper stops only if the protocol really is incompatible.
+All three MCUs and the host run the same version, so Klipper no longer warns about a version mismatch. (Until 2026-12-05 the main board ran Sovol's `v0.12.0-267` with the mainline host; that worked, with a harmless version warning.)
 
 What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJUST`), both LIS2DW accelerometers (input shaper), MCU temperature sensors, HelixScreen, Mainsail.
 
@@ -133,9 +135,9 @@ Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klip
   - Before each probe, the patch waits for the toolhead to stop (`wait_moves`), tares the HX711 and pauses for `hx711_settle_time`. After the probe, the HX711 is stopped.
   - Sovol's code slept a fixed 1.0 s after taring. Now the pause is set by `hx711_settle_time` in the config and by `SET_SMART_EFFECTOR SETTLE_TIME=`.
 
-## Installing (reconstructed steps)
+## Installing the host part
 
-These steps were reconstructed from the result. They have not been re-run on a fresh printer.
+The full move, including both MCUs, is in [MIGRATION.md](MIGRATION.md). The block below is the host part as first reconstructed; on this printer the existing `~/klipper` was switched in place instead of cloned (see MIGRATION.md step 2). It has not been re-run on a fresh printer.
 
 ```bash
 cd ~
@@ -163,11 +165,11 @@ To roll back (if you kept Sovol's tree as above): stop Klipper, `mv ~/klipper ~/
 
 ### Stock MCU firmware (for going back after a reflash)
 
-Both MCUs still run Sovol's builds of their Klipper fork `v0.12.0-267-g12cd1d9e`. None of Sovol's OTA packages (11 to 19, the last one built 2024-11-28) touch the main board. OTA 16 added the toolhead firmware and its flash script, and OTA 19 ships the same file again.
+Before the move both MCUs ran Sovol's builds of their Klipper fork `v0.12.0-267-g12cd1d9e`; these files put them back. None of Sovol's OTA packages (11 to 19, the last one built 2024-11-28) touch the main board. OTA 16 added the toolhead firmware and its flash script, and OTA 19 ships the same file again.
 
 | File | What | Version (from the embedded data dictionary) | MD5 |
 |---|---|---|---|
-| `sovol/extra_mcu.bin` | Toolhead STM32F103. Identical to `~/extra_mcu.bin` on the printer and to the firmware the head runs now. | `v0.12.0-267-g12cd1d9e-dirty-20240831_120341-fly-vm` | `7c2226e1467d01fdad569e4addf02929` |
+| `sovol/extra_mcu.bin` | Toolhead STM32F103. Identical to `~/extra_mcu.bin` on the printer and to the firmware the head ran before 2026-12-02. | `v0.12.0-267-g12cd1d9e-dirty-20240831_120341-fly-vm` | `7c2226e1467d01fdad569e4addf02929` |
 | `sovol/klipper.bin` | Main board STM32F407, from Sovol's first commit. **Older than the firmware on this board** (`…-20240821_114929-fly-vm`), which is in no OTA. | `v0.12.0-267-g12cd1d9e-dirty-20240802_141732-fly-vm` | `a28d6b48217b89980882a3bced3c939e` |
 | `sovol/root/hid-flash` | Sovol's HID bootloader flasher (aarch64), copied from `/root/hid-flash` | — | `8b19c3a99b11f09bbebf4b22b5599109` |
 | `sovol/root/extra_mcu_update.sh` | Sovol's toolhead flash script (`/root/extra_mcu_update.sh`): stops Klipper, waits for the STM32 HID bootloader, runs `hid-flash ~/extra_mcu.bin ttyACM*`, starts Klipper | — | `c7820e128e0cb3603c42eea10463fc14` |
