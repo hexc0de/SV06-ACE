@@ -97,6 +97,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 | `BASE_COMMIT` | Mainline Klipper commit the host runs (clean tree, `v0.14.0`) |
 | `extras/temperature_mcu_safe.py` | Sensor type `temperature_mcu_safe` for the main board MCU temperature (see below). Goes to `klippy/extras/`. |
 | `extras/load_cell_tap_fallback.py` | `G28` survives a dirty nozzle: falls back to the raw load cell trigger point when the tap fit fails (see "Dirty nozzle" below). Goes to `klippy/extras/`. |
+| `extras/trsync_timeout.py` | `[trsync_timeout]`: raises `mcu.TRSYNC_TIMEOUT` from 25 to 50 ms at startup, without changing Klipper's files (see the `mcu.py` row below). Goes to `klippy/extras/`. |
 | `sv06ace-mainline.patch` | **Only for the stock toolhead firmware.** The patch the host needed while the head ran Sovol's firmware (until 2026-12-02). Not applied now. |
 | `extras/hx711.py` | **Only for the stock toolhead firmware.** Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
 | `extras/gcode_shell_command.py` | Not used by the current config. Same as `sovol/kiauh/resources/gcode_shell_command.py` |
@@ -116,10 +117,10 @@ With the toolhead on mainline firmware the host needs no changes to Klipper's ow
 |---|---|
 | `lis2dw.py` | Dropped. Both accelerometers run mainline firmware (head and `mcu rpi`) and speak the new `config_lis2dw` form. |
 | `smart_effector.py` | Dropped. `[smart_effector]` is replaced by `[load_cell_probe]`. |
-| `mcu.py` (`TRSYNC_TIMEOUT` 50 ms) | Dropped. With the default 25 ms: 4 × `G28`, `PROBE_ACCURACY` 15 samples (std dev 0.008 mm) and a full bed mesh, no "Communication timeout during homing". |
+| `mcu.py` (`TRSYNC_TIMEOUT` 50 ms) | Dropped on 2026-12-03: with the default 25 ms, 4 × `G28`, `PROBE_ACCURACY` 15 samples (std dev 0.008 mm) and a full bed mesh passed. Brought back on 2026-12-05 as `extras/trsync_timeout.py` (`[trsync_timeout]` in `load_cell_probe.cfg`): a print was cancelled in START_PRINT by "Communication timeout during homing" on a `BED_MESH_CALIBRATE` touch. The comms were clean (no retransmits); klippy.log showed a host stall `Reactor ... busy for 0.066` at that moment, and stalls of 50–75 ms show up hundreds of times a day. |
 | `temperature_mcu.py` | Moved out of the tree into `extras/temperature_mcu_safe.py`. Without it Klipper stops at connect with `float division by zero`: the STM32F407's factory calibration reads back identical. Setting `sensor_temperature1/adc1` in the config does not help, because mainline reads the factory values first. |
 
-Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klippy/extras/load_cell_tap_fallback.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
+Out-of-tree files on the printer: `klippy/extras/temperature_mcu_safe.py`, `klippy/extras/load_cell_tap_fallback.py`, `klippy/extras/trsync_timeout.py` and the linux MCU build config `config.linux.old`. They are listed in `~/klipper/.git/info/exclude`, so `git status` stays empty. A git pull keeps them, but copy them back after a Moonraker "Recover".
 
 `mcu rpi` (the linux MCU process `klipper_mcu` that drives the bed LIS2DW on `spidev1.0`) was rebuilt from the clean tree on 2026-12-03 and reports `v0.14.0-0-gc9559fa04`. To rebuild it after an update: `make KCONFIG_CONFIG=/tmp/config.linux OUT=/tmp/out_linux/` with `config.linux.old` copied to `/tmp/config.linux`, then `sudo systemctl stop klipper-mcu`, `sudo install -m 755 /tmp/out_linux/klipper.elf /usr/local/bin/klipper_mcu`, `sudo systemctl start klipper-mcu`, `FIRMWARE_RESTART`.
 
@@ -144,8 +145,10 @@ cd klipper
 git checkout $(cat /path/to/klipper_mainline_patches/BASE_COMMIT)
 cp /path/to/klipper_mainline_patches/extras/temperature_mcu_safe.py klippy/extras/
 cp /path/to/klipper_mainline_patches/extras/load_cell_tap_fallback.py klippy/extras/
+cp /path/to/klipper_mainline_patches/extras/trsync_timeout.py klippy/extras/
 echo "klippy/extras/temperature_mcu_safe.py" >> .git/info/exclude
 echo "klippy/extras/load_cell_tap_fallback.py" >> .git/info/exclude
+echo "klippy/extras/trsync_timeout.py" >> .git/info/exclude
 ~/klippy-env/bin/pip install -r scripts/klippy-requirements.txt
 sudo systemctl restart klipper
 ```
