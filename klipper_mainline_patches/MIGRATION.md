@@ -4,6 +4,8 @@ This is the whole move in the order it should be done on a stock printer. [READM
 
 **Status of these steps.** Every step was done on one printer between 2026-10-17 and 2026-12-05, but not in this order and not in one go: the host ran mainline with a patch and the stock MCU firmware first, then the toolhead and the main board were reflashed. Steps marked **(not re-run)** are written from the result and have never been run exactly as written. Read each step before running it.
 
+**Thanks** to alkalint, whose [Mainline Klipper for the Sovol SV06 ACE](https://github.com/alkalint/Mainline-Klipper-for-the-Sovol-SV06-ACE) guide was the starting point: it identified the main board chip as a GD32F425, found the SWD pads on both boards and showed that the main board can be flashed with an ST-Link.
+
 Target state:
 
 | Part | After the move |
@@ -120,7 +122,7 @@ top row (towards the chip):  VDD    GND    GND
 bottom row:                  SWDIO  SWCLK  NRST
 ```
 
-1. With the printer **off**, connect ST-Link `SWDIO`, `SWCLK`, `GND` and `NRST` (also called RST) to the header. **Leave VDD/3.3V unconnected**: the board is powered by its own PSU.
+1. With the printer **off**, connect ST-Link `SWDIO`, `SWCLK`, `GND` and `NRST` (also called RST) to the header. **Leave VDD/3.3V unconnected**: the board is powered by its own PSU. NRST is optional on the main board: [alkalint flashed it](https://github.com/alkalint/Mainline-Klipper-for-the-Sovol-SV06-ACE#step-3-flashing-katapult-to-the-mainboard-mcu-easy) with only GND, SWDIO, SWCLK and 3.3V. It is the toolhead MCU that needs NRST, and the main board flash here does not touch the toolhead.
 2. Plug the ST-Link into the PC **first**, then switch the printer on. An ST-Link without USB power holds NRST low and keeps the MCU in reset.
 3. Check with a meter if unsure: top-left to top-right is about 3.3 V.
 4. Stop Klipper on the printer (`run.sh` in step 4 started it again): `sudo systemctl stop klipper`.
