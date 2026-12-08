@@ -38,6 +38,8 @@ Copy these files off the printer. Sovol's whole Klipper tree and config as shipp
 
 The stock MCU firmware is in the repo as well: `../sovol/extra_mcu.bin` (toolhead), `firmware/stock_dumps/` (main board bootloader + application). Your own main board is dumped over SWD in step 5 before anything is written.
 
+To keep your own copies of what is on the MCUs now (both bootloaders, or the whole toolhead flash), read them through Klipper before flashing with the temporary read-only `extras/flash_dump.py`; how to use it is in its header. It reads about 1 KiB/s, so do it while the printer is idle. **(not re-run: here it read the bootloaders and the main board application, not a full toolhead flash)**
+
 ## 2. Switch the host to mainline Klipper
 
 Sovol's `~/klipper` is a clone of `Klipper3d/klipper` at `12cd1d9e8` with Sovol's changes on top, so it can be switched in place. On this printer it was done that way (a Moonraker "Recover" first reset it to `origin/master`). **(not re-run as one block)**
@@ -197,7 +199,7 @@ Calibrate, with the nozzle clean and cold unless stated:
 - **Updates:** Moonraker updates Klipper from `origin` like any other install. Keep the three files in `.git/info/exclude`; a Moonraker "Recover" may delete them, copy them back afterwards.
 - **After a Klipper update** that changes the MCU protocol, rebuild and reflash the MCUs: toolhead with step 4, main board with step 5 (or `hid-flash` over `ttyS1` from the running firmware, untried), `mcu rpi` with step 6.
 - **Toolchain:** if you built the firmware, purge it again to free ~1.1 GB (see README).
-- **Not touched by this move:** Sovol's screen client (`makerbase-client.service`, `~/printer_data/build/mksclient`) still starts. HelixScreen was installed separately with its own installer.
+- **Screen:** this move does not touch Sovol's screen client (`makerbase-client.service`, `~/printer_data/build/mksclient`). On this printer it is disabled and HelixScreen (installed separately with its own installer) runs instead, so whether the stock UI works on mainline has not been tested.
 
 ## 10. Going back to stock
 

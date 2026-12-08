@@ -81,7 +81,7 @@ make KCONFIG_CONFIG=/tmp/head.config OUT=/tmp/out_head/ -j2
 
 ### Stock dumps (`firmware/stock_dumps/`)
 
-Read 2026-12-03 through Klipper's `debug_read` command (a temporary read-only `FLASH_DUMP` module, since removed):
+Read 2026-12-03 through Klipper's `debug_read` command with the temporary read-only `FLASH_DUMP` command (`extras/flash_dump.py`, removed from the printer afterwards):
 
 | File | What | MD5 |
 |---|---|---|
@@ -100,6 +100,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 | `extras/temperature_mcu_safe.py` | Sensor type `temperature_mcu_safe` for the main board MCU temperature (see below). Goes to `klippy/extras/`. |
 | `extras/load_cell_tap_fallback.py` | `G28` survives a dirty nozzle: falls back to the raw load cell trigger point when the tap fit fails (see "Dirty nozzle" below). Goes to `klippy/extras/`. |
 | `extras/trsync_timeout.py` | `[trsync_timeout]`: raises `mcu.TRSYNC_TIMEOUT` from 25 to 50 ms at startup, without changing Klipper's files (see the `mcu.py` row below). Goes to `klippy/extras/`. |
+| `extras/flash_dump.py` | **Temporary, not installed.** `[flash_dump]` adds `FLASH_DUMP MCU= ADDR= SIZE= FILE=`, a read-only dump of MCU memory over `debug_read` (about 1 KiB/s). Made the files in "Stock dumps" above; install, dump, remove. |
 | `sv06ace-mainline.patch` | **Only for the stock toolhead firmware.** The patch the host needed while the head ran Sovol's firmware (until 2026-12-02). Not applied now. |
 | `extras/hx711.py` | **Only for the stock toolhead firmware.** Sovol's (Makerbase) HX711 load cell driver from `sovol/klipper`. One line differs: the unused `BulkDataQueue` is commented out because that API does not exist in mainline. |
 | `extras/gcode_shell_command.py` | Not used by the current config. Same as `sovol/kiauh/resources/gcode_shell_command.py` |
