@@ -111,6 +111,8 @@ If the log shows a failure, the bootloader is still intact: `touch ~/bootflash/A
 
 ## 5. Flash the main board over SWD
 
+The main board is in the electronics box behind the right-hand upright: undo the one screw and swing the door open. Nothing else has to come apart or be disconnected.
+
 The SWD header is a populated 2×3 pin header under the GD32F425RET6 (board RG-4Z V1.2), between the AMS1117 and the `TB` label; move the wire bundle left of the power terminals to reach it. With `DET0` below it:
 
 ```
