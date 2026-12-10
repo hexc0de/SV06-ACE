@@ -230,14 +230,14 @@ Replaces Sovol's `[homing_override]`.
 | Z 200 | ~75 s | 30 s |
 | Z 50 | ~30 s | 20 s |
 
-### Dirty nozzle: rough Z homing and automatic wipe (2026-12-04)
+### Dirty nozzle: rough Z homing, probe retries and automatic wipe (2026-12-04, retries 2026-12-10)
 
 Mainline `load_cell_probe` does not use the 75 g trigger point as the result. It lifts the nozzle and fits the force curve of the ascent to find the moment of contact. With a blob of plastic on the nozzle (and on a hot nozzle over the soft wiper) the curve is smeared and the fit fails with `Insufficient ascent samples`. That aborts `G28` and any macro that called it, and G-code macros cannot catch errors, so the nozzle had to be cleaned by hand before homing.
 
 `extras/load_cell_tap_fallback.py` (`[load_cell_tap_fallback]` in `load_cell_probe.cfg`) wraps the fit:
 - During `G28` only, a failed fit falls back to the raw trigger point, prints a warning and sets `printer.load_cell_tap_fallback.last_home_rough`. A successful fit is used unchanged.
-- `PROBE`, `PROBE_ACCURACY`, `Z_TILT_ADJUST` and `BED_MESH_CALIBRATE` are not affected: a failed fit there is still an error.
-- `SET_TAP_FALLBACK ENABLE=0|1` switches it; `SET_TAP_FALLBACK TEST_FAIL=n` makes the next n `G28` touches take the fallback, for testing.
+- `PROBE`, `PROBE_ACCURACY`, `Z_TILT_ADJUST` and `BED_MESH_CALIBRATE` never fall back. Since 2026-12-10 a failed fit there repeats the same touch once (`probe_retries: 1`, 0 turns it off) and prints `Tap fit failed (...). Probing this point again (1/1).`; if the repeat fails too, the error stands as before. The nozzle has already lifted off before the fit, so the repeat is an ordinary new touch at the same XY. Reason: a single failed fit (`2 below, 10 above`) at the first point of an adaptive mesh cancelled a PETG print in `START_PRINT`, while the same file had printed fine earlier that day.
+- `SET_TAP_FALLBACK ENABLE=0|1` switches it; `SET_TAP_FALLBACK TEST_FAIL=n` makes the next n `G28` touches take the fallback, `TEST_PROBE_FAIL=n` makes the next n fits outside `G28` fail, for testing. Tested 2026-12-10 at the bed centre: `TEST_PROBE_FAIL=1` + `PROBE` repeated the touch and returned z=-0.018; `TEST_PROBE_FAIL=2` + `PROBE` repeated once and then stopped with the error.
 - Measured at the bed centre with a clean nozzle: after a rough home the bed is at Z +0.134, after a precise one at +0.006, so the raw trigger point is ~0.13 mm past contact (HX711 delay at the 1.5 mm/s second touch). With a blob the error goes the other way by the blob's height.
 - Klipper's `RESTART` does not reload Python modules: after changing the file restart the `klipper` service.
 
