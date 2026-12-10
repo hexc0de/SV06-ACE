@@ -201,7 +201,7 @@ Calibrate, with the nozzle clean and cold unless stated:
 ## 9. After the move
 
 - **Updates:** Moonraker updates Klipper from `origin` like any other install. Keep the three files in `.git/info/exclude`; a Moonraker "Recover" may delete them, copy them back afterwards.
-- **After a Klipper update** that changes the MCU protocol, rebuild and reflash the MCUs: toolhead with step 4, main board with step 5 (or `hid-flash` over `ttyS1` from the running firmware, untried), `mcu rpi` with step 6.
+- **After a Klipper update** that changes code under `src/` (the MCU firmware), rebuild and reflash the MCUs. Host-only updates need nothing: the update to `v0.14.0-11` on 2026-12-10 touched no `src/` file and Klipper started without a warning. To check before updating: `git -C ~/klipper diff --stat HEAD origin/master -- src/` after a fetch. If it does change, rebuild and reflash: toolhead with step 4, main board with step 5 (or `hid-flash` over `ttyS1` from the running firmware, untried), `mcu rpi` with step 6.
 - **Toolchain:** if you built the firmware, purge it again to free ~1.1 GB (see README).
 - **Screen:** this move does not touch Sovol's screen client (`makerbase-client.service`, `~/printer_data/build/mksclient`). On this printer it is disabled and HelixScreen (installed separately with its own installer) runs instead, so whether the stock UI works on mainline has not been tested.
 

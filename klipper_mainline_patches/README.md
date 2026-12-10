@@ -7,12 +7,12 @@ Everything here was set up and tested on one printer. It is a community fork of 
 
 | Part | Version |
 |---|---|
-| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0` (`c9559fa04`), clean tree since 2026-12-03, plus three out-of-tree modules |
+| Host (RK3308, Sovol RG-4Z board, Debian 11, Python 3.9) | Klipper `v0.14.0-11` (`716ec7c2d`) since 2026-12-10, updated by Moonraker from `v0.14.0` (`c9559fa04`, clean tree since 2026-12-03), plus three out-of-tree modules |
 | Linux MCU `mcu rpi` (`klipper_mcu`, bed accelerometer) | `v0.14.0-0-gc9559fa04`, rebuilt 2026-12-03 |
 | Main MCU `mcu` (GD32F425, STM32F407 clone) | **mainline** `v0.14.0` since 2026-12-05 (`firmware/mainboard_mainline_v0.14.0.bin`), flashed over SWD |
 | Toolhead MCU `extra_mcu` (STM32F103) | **mainline** `v0.14.0` since 2026-12-02 (`firmware/extra_mcu_mainline_v0.14.0.bin`), load cell via mainline `[load_cell_probe]` |
 
-All three MCUs and the host run the same version, so Klipper no longer warns about a version mismatch. (Until 2026-12-05 the main board ran Sovol's `v0.12.0-267` with the mainline host; that worked, with a harmless version warning.)
+All three MCUs run `v0.14.0`. On 2026-12-10 Moonraker updated the host to `v0.14.0-11` (and Moonraker to `v0.11.0-11`); those 11 Klipper commits change host code only (nothing under `src/`), so the MCU firmware was not rebuilt. Klipper starts without a warning (`configfile.warnings` is empty) and the three out-of-tree modules survived the update. (Until 2026-12-05 the main board ran Sovol's `v0.12.0-267` with the mainline host; that worked, with a harmless version warning.)
 
 What works: load cell probing (homing, `PROBE_CALIBRATE`, bed mesh, `Z_TILT_ADJUST`), both LIS2DW accelerometers (input shaper), MCU temperature sensors, HelixScreen, Mainsail.
 
@@ -96,7 +96,7 @@ With these and an ST-Link both MCUs can be put back to their factory state.
 
 | Path | What it is |
 |---|---|
-| `BASE_COMMIT` | Mainline Klipper commit the host runs (clean tree, `v0.14.0`) |
+| `BASE_COMMIT` | Mainline Klipper commit the move and the prebuilt firmware are based on (`v0.14.0`). The printer's host has since been updated by Moonraker, see the version table at the top. |
 | `extras/temperature_mcu_safe.py` | Sensor type `temperature_mcu_safe` for the main board MCU temperature (see below). Goes to `klippy/extras/`. |
 | `extras/load_cell_tap_fallback.py` | `G28` survives a dirty nozzle: falls back to the raw load cell trigger point when the tap fit fails (see "Dirty nozzle" below). Goes to `klippy/extras/`. |
 | `extras/trsync_timeout.py` | `[trsync_timeout]`: raises `mcu.TRSYNC_TIMEOUT` from 25 to 50 ms at startup, without changing Klipper's files (see the `mcu.py` row below). Goes to `klippy/extras/`. |
