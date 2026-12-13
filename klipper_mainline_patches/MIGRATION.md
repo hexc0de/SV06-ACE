@@ -196,7 +196,7 @@ Calibrate, with the nozzle clean and cold unless stated:
 7. `SHAPER_CALIBRATE` (both accelerometers).
 8. **`z_offset` by a first-layer test, not by paper:** start with `z_offset: 0`, print a first-layer test, babystep until the lines are right, then add the babystep to `z_offset` (lowering the nozzle by d means `z_offset` += d). On this printer the paper test left the nozzle ~0.2 mm too high. Final value here: +0.015.
 9. `SAVE_CONFIG` **with the heaters off**: a restart while the nozzle heats puts `extra_mcu` into shutdown.
-10. `CLEAN_NOZZLE` once: Z homes on the bed, wipes on the silicone pad, homes again.
+10. `CLEAN_NOZZLE` once: Z homes on the bed, the nozzle is wiped at the back of the plate and on the silicone wiper, then Z homes again.
 
 ## 9. After the move
 
